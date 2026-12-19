@@ -1,0 +1,35 @@
+"""Registration for supported built-in plugins."""
+
+from ..processors.filters import (
+    KeywordFilter, KeywordOptions, MaxAgeFilter, MaxAgeOptions, MinScoreFilter, MinScoreOptions,
+)
+from ..publishers.console import ConsolePublisher
+from ..publishers.telegram import TelegramOptions, TelegramPublisher, TelegramRateLimits
+from ..publishers.telegram.format import DIGEST_MAX_ITEMS
+from ..registry import AdapterExample, AdapterOptions, Registry
+from ..sources.hackernews import HackerNewsOptions, HackerNewsSource
+
+
+def default_registry() -> Registry:
+    """Return a fresh registry of built-in adapter types."""
+    registry = Registry()
+    telegram_rate_limits = TelegramRateLimits()
+    registry.sources.register("hackernews", HackerNewsOptions, HackerNewsSource,
+                              example=AdapterExample.from_package("wireloom.sources.hackernews"))
+    registry.publishers.register_digest(
+        "telegram", TelegramOptions,
+        lambda options: TelegramPublisher(options, rate_limits=telegram_rate_limits), max_items=DIGEST_MAX_ITEMS,
+        example=AdapterExample.from_package("wireloom.publishers.telegram", "WIRELOOM_TELEGRAM_TOKEN"),
+    )
+    registry.publishers.register_digest("console", AdapterOptions, lambda _: ConsolePublisher(), max_items=100,
+                                        example=AdapterExample.from_package("wireloom.publishers.console"))
+    registry.processors.register("min_score", MinScoreOptions, MinScoreFilter, example=AdapterExample(
+        "type: min_score\noptions: {threshold: 50, on_missing: drop}\n",
+    ))
+    registry.processors.register("max_age", MaxAgeOptions, MaxAgeFilter, example=AdapterExample(
+        "type: max_age\noptions: {hours: 48, on_missing: drop}\n",
+    ))
+    registry.processors.register("keyword", KeywordOptions, KeywordFilter, example=AdapterExample(
+        "type: keyword\noptions: {keywords: [python, linux], mode: include}\n",
+    ))
+    return registry

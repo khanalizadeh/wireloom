@@ -1,0 +1,3 @@
+type: hackernews
+interval_seconds: 900
+options: {listing: top, limit: 30}

@@ -1,0 +1,45 @@
+version: 1
+plugins: [wireloom.sources.reddit]
+
+storage:
+  path: ./data/reddit.sqlite3
+
+sources:
+  chess_reddit:
+    type: reddit
+    interval_seconds: 900
+    options:
+      subreddit: chess
+      limit: 30
+      client_id_env: WIRELOOM_REDDIT_CLIENT_ID
+      client_secret_env: WIRELOOM_REDDIT_CLIENT_SECRET
+      user_agent: "server:com.example.wireloom:0.1.0 (by /u/your_reddit_username)"
+  cs_reddit:
+    type: reddit
+    interval_seconds: 900
+    options:
+      subreddit: GlobalOffensive
+      limit: 30
+      client_id_env: WIRELOOM_REDDIT_CLIENT_ID
+      client_secret_env: WIRELOOM_REDDIT_CLIENT_SECRET
+      user_agent: "server:com.example.wireloom:0.1.0 (by /u/your_reddit_username)"
+
+publishers:
+  chess_preview: {type: console}
+  cs_preview: {type: console}
+
+feeds:
+  chess:
+    sources:
+      - source: chess_reddit
+        processors:
+          - type: min_score
+            options: {threshold: 80, on_missing: drop}
+    publishers: [chess_preview]
+  counter_strike:
+    sources:
+      - source: cs_reddit
+        processors:
+          - type: min_score
+            options: {threshold: 200, on_missing: drop}
+    publishers: [cs_preview]

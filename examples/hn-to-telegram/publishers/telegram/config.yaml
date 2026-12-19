@@ -1,0 +1,9 @@
+type: telegram
+options:
+  token_env: WIRELOOM_TELEGRAM_TOKEN
+  chat_id: "@your_channel"
+  format:
+    show_source: false
+    links:
+      - {field: url, label: Article}
+      - {field: metadata.discussion_url, label: Discussion}

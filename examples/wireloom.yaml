@@ -1,0 +1,59 @@
+# Single-file Hacker News project. Edit the placeholders, then validate the file.
+# Put the bot token in .env or your environment using the name below.
+version: 1
+storage:
+  # Relative to this file. For Docker Compose use /app/data/wireloom.sqlite3.
+  path: ./data/wireloom.sqlite3
+
+sources:
+  # Feeds below share this named source and fetch it once per poll.
+  hn:
+    type: hackernews
+    # 900 seconds is 15 minutes.
+    interval_seconds: 900
+    options:
+      # Use top for ranked stories or new for the most recent submissions.
+      listing: top
+      limit: 30
+      # With listing: new, enable this to track stories that leave the listing.
+      # tracking: {window_hours: 24, recheck_interval_seconds: 300, recheck_limit: 10}
+
+publishers:
+  # This destination prints to stdout.
+  console:
+    type: console
+  tech_telegram:
+    type: telegram
+    options:
+      token_env: WIRELOOM_TELEGRAM_TOKEN
+      # Give the bot permission to post in this channel.
+      chat_id: "@your_technology_channel"
+      # Uncomment to show only the title, article link, and discussion link.
+      # format:
+      #   show_source: false
+      #   links:
+      #     - {field: url, label: Article}
+      #     - {field: metadata.discussion_url, label: Discussion}
+    # Uncomment to send one digest each hour, with up to 8 stories per message.
+    # delivery: {mode: digest, interval_seconds: 3600, batch_size: 8}
+
+feeds:
+  technology:
+    sources:
+      - source: hn
+        processors:
+          # This score cutoff applies to HN in the technology feed only.
+          - type: min_score
+            options: {threshold: 150, on_missing: drop}
+    processors:
+      # Feed-wide rules run after the source rules.
+      - type: max_age
+        options: {hours: 48, on_missing: drop}
+    publishers: [tech_telegram, console]
+  technology_preview:
+    sources:
+      - source: hn
+        processors:
+          - type: min_score
+            options: {threshold: 50}
+    publishers: [console]

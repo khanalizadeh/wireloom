@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.test/notes/">
+  <title>Engineering notes</title>
+  <id>urn:example:engineering</id>
+  <updated>2026-12-19T10:00:00Z</updated>
+  <author><name>Example engineering team</name></author>
+  <entry>
+    <title type="html">Systems &lt;em&gt;research&lt;/em&gt;</title>
+    <id>urn:example:published</id>
+    <link rel="self" href="entry.xml" />
+    <link rel="alternate" href="article" />
+    <summary type="text">Notes on caching</summary>
+    <published>2026-12-18T19:00:00-05:00</published>
+    <updated>2026-12-19T09:00:00Z</updated>
+  </entry>
+  <entry>
+    <title>Update only</title>
+    <id>urn:example:updated</id>
+    <link rel="alternate" href="updated" />
+    <updated>2026-12-19T08:00:00Z</updated>
+  </entry>
+</feed>

@@ -1,0 +1,15 @@
+version: 1
+sources:
+  fixture_news:
+    type: fixture
+    interval_seconds: 300
+    options: {}
+publishers:
+  preview:
+    type: fixture_publisher
+    options: {}
+feeds:
+  example:
+    sources:
+      - source: fixture_news
+    publishers: [preview]

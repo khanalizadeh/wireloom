@@ -1,0 +1,3 @@
+type: console
+# Print to stdout. This publisher has no provider-specific options.
+options: {}

@@ -1,0 +1,32 @@
+version: 1
+plugins: [wireloom.sources.mock]
+
+storage:
+  path: ./data/telegram.sqlite3
+
+sources:
+  fixture_news:
+    type: mock
+    interval_seconds: 300
+
+publishers:
+  technology_telegram:
+    type: telegram
+    options:
+      token_env: WIRELOOM_TELEGRAM_TOKEN
+      chat_id: "@your_technology_channel"
+  general_telegram:
+    type: telegram
+    options:
+      token_env: WIRELOOM_TELEGRAM_TOKEN
+      chat_id: "@your_general_channel"
+  console:
+    type: console
+
+feeds:
+  preview:
+    sources: [{source: fixture_news}]
+    processors:
+      - type: keyword
+        options: {keywords: ["Python on Linux"]}
+    publishers: [technology_telegram, general_telegram, console]

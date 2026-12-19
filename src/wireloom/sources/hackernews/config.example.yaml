@@ -1,0 +1,15 @@
+type: hackernews
+# Time in seconds between polls. 900 seconds is 15 minutes.
+interval_seconds: 900
+options:
+  # Choose top, new, best, ask, show, or job. Use new to follow recent submissions.
+  listing: top
+  # Details fetched per poll for newly discovered stories. Valid range is 1–500.
+  # Ask, Show, and Job listings return at most 200 IDs.
+  limit: 30
+  # With listing: new, uncomment tracking to begin with the next new submission
+  # and keep refreshing scores after a story leaves the listing.
+  # tracking:
+  #   window_hours: 24              # How long to watch each story after publication.
+  #   recheck_interval_seconds: 300 # Earliest time to check a watched story again.
+  #   recheck_limit: 10             # Maximum watched stories refreshed in one poll.

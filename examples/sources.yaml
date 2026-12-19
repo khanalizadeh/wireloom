@@ -1,0 +1,33 @@
+version: 1
+plugins: [wireloom.sources.rss]
+
+storage:
+  path: ./data/wireloom.sqlite3
+
+sources:
+  hn:
+    type: hackernews
+    interval_seconds: 900
+    options: {listing: top, limit: 30}
+  engineering_rss:
+    type: rss
+    interval_seconds: 1800
+    options:
+      url: https://example.org/engineering.xml
+
+publishers:
+  console:
+    type: console
+
+feeds:
+  programming:
+    sources:
+      - source: hn
+        processors:
+          - type: min_score
+            options: {threshold: 100, on_missing: drop}
+      - source: engineering_rss
+    processors:
+      - type: max_age
+        options: {hours: 48, on_missing: drop}
+    publishers: [console]

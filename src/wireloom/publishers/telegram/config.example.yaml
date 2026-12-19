@@ -1,0 +1,14 @@
+type: telegram
+options:
+  # Name of the variable holding the bot token. Set the value in .env.
+  token_env: WIRELOOM_TELEGRAM_TOKEN
+  # Use a quoted public @username or a numeric chat ID. Give the bot permission to post.
+  chat_id: "@your_channel"
+  format:
+    # Set to true to show the source instance name below the title.
+    show_source: false
+    # Links appear in this order. A missing URL is skipped and duplicates use the first label.
+    # Use url for the original link and metadata.discussion_url for the Hacker News thread.
+    links:
+      - {field: url, label: Article}
+      - {field: metadata.discussion_url, label: Discussion}

@@ -1,0 +1,18 @@
+version: 1
+storage:
+  path: ./data/hn-to-telegram.sqlite3
+
+sources:
+  hackernews: {file: sources/hackernews/config.yaml}
+
+publishers:
+  telegram: {file: publishers/telegram/config.yaml}
+
+feeds:
+  hackernews:
+    sources:
+      - source: hackernews
+        processors:
+          - type: min_score
+            options: {threshold: 50, on_missing: drop}
+    publishers: [telegram]

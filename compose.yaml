@@ -1,0 +1,26 @@
+services:
+  wireloom:
+    build: .
+    command: ["serve", "--config", "/app/config/wireloom.yaml"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - "${WIRELOOM_ENV_FILE:-.env}"
+    volumes:
+      - type: bind
+        source: "${WIRELOOM_CONFIG_DIR:-./config}"
+        target: /app/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - wireloom-data:/app/data
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    logging:
+      driver: local
+
+volumes:
+  wireloom-data:

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Engineering journal</title>
+    <link>https://example.test/</link>
+    <description>Engineering articles</description>
+    <item>
+      <title>RSS &amp; Python</title>
+      <link>articles/python?lang=en&amp;edition=1</link>
+      <guid isPermaLink="false">article-1</guid>
+      <description><![CDATA[<p>A <b>feed</b> summary.</p>]]></description>
+      <pubDate>Sat, 19 Dec 2026 10:45:00 +0200</pubDate>
+    </item>
+    <item>
+      <title>Undated</title>
+      <link>https://example.test/articles/undated</link>
+    </item>
+    <item>
+      <title>Invalid date</title>
+      <link>https://example.test/articles/invalid-date</link>
+      <pubDate>unknown</pubDate>
+    </item>
+    <item>
+      <title>Missing link</title>
+      <guid isPermaLink="false">unlinked-1</guid>
+    </item>
+    <item>
+      <link>https://example.test/articles/missing-title</link>
+    </item>
+  </channel>
+</rss>

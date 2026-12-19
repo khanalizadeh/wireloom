@@ -1,0 +1,13 @@
+type: reddit
+# Time in seconds between requests. Use an approved Reddit Data API client.
+interval_seconds: 900
+options:
+  # Enter the subreddit name without r/ or a URL.
+  subreddit: your_subreddit
+  # Maximum posts per retrieval. Valid range is 1–100.
+  limit: 30
+  # Put the client credentials in .env using these variable names.
+  client_id_env: WIRELOOM_REDDIT_CLIENT_ID
+  client_secret_env: WIRELOOM_REDDIT_CLIENT_SECRET
+  # Identify your app and Reddit contact account.
+  user_agent: "server:com.example.wireloom:0.1.0 (by /u/your_reddit_username)"

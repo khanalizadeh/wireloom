@@ -1,0 +1,6 @@
+type: rss
+# Time in seconds between feed requests.
+interval_seconds: 3600
+options:
+  # Replace this with the HTTP(S) URL of an RSS or Atom feed.
+  url: https://www.debian.org/News/news

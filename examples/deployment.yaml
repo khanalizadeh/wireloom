@@ -1,0 +1,49 @@
+version: 1
+
+storage:
+  path: /app/data/wireloom.sqlite3
+
+engine:
+  max_concurrent_sources: 4
+  request_timeout_seconds: 20
+  retry:
+    max_attempts: 3
+    initial_delay_seconds: 2
+    max_delay_seconds: 60
+
+sources:
+  hn:
+    type: hackernews
+    interval_seconds: 900
+    options: {listing: top, limit: 30}
+
+publishers:
+  console: {type: console}
+  technology_telegram:
+    type: telegram
+    options: {token_env: WIRELOOM_TELEGRAM_TOKEN, chat_id: "@your_technology_channel"}
+  server_telegram:
+    type: telegram
+    delivery: {mode: digest, interval_seconds: 3600, batch_size: 8}
+    options: {token_env: WIRELOOM_TELEGRAM_TOKEN, chat_id: "@your_server_channel"}
+
+feeds:
+  technology:
+    sources:
+      - source: hn
+        processors:
+          - type: min_score
+            options: {threshold: 150, on_missing: drop}
+    processors:
+      - type: max_age
+        options: {hours: 48, on_missing: drop}
+    publishers: [technology_telegram, console]
+  home_server:
+    sources:
+      - source: hn
+        processors:
+          - type: min_score
+            options: {threshold: 50, on_missing: drop}
+          - type: keyword
+            options: {keywords: [debian, linux, self-host, sqlite], mode: include}
+    publishers: [server_telegram, console]

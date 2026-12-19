@@ -1,0 +1,32 @@
+version: 1
+plugins: [wireloom.sources.mock]
+storage:
+  path: ./data/wireloom.sqlite3
+
+sources:
+  fixture_news: {file: sources/mock/config.yaml}
+
+publishers:
+  tech_preview: {file: publishers/console/config.yaml}
+  general_preview: {file: publishers/console/config.yaml}
+
+feeds:
+  technology:
+    sources:
+      - source: fixture_news
+        processors:
+          - type: min_score
+            options: {threshold: 150, on_missing: drop}
+    processors:
+      - type: keyword
+        options: {keywords: [python, linux], mode: include}
+      - type: keyword
+        options: {keywords: [sponsored], mode: exclude}
+    publishers: [tech_preview]
+  general:
+    sources:
+      - source: fixture_news
+        processors:
+          - type: min_score
+            options: {threshold: 20, on_missing: drop}
+    publishers: [general_preview]
