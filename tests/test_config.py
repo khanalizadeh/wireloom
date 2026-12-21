@@ -203,7 +203,7 @@ def test_bad_fragment_references_identify_instance_and_problem(tmp_path, fixture
 def test_bundled_adapter_examples_validate_as_instance_fragments():
     sources = {
         name: yaml.safe_load(files(f"wireloom.sources.{name}").joinpath("config.example.yaml").read_text(encoding="utf-8"))
-        for name in ("hackernews", "mock", "reddit", "rss")
+        for name in ("hackernews", "lobsters", "mock", "reddit", "rss")
     }
     publishers = {
         name: yaml.safe_load(files(f"wireloom.publishers.{name}").joinpath("config.example.yaml").read_text(encoding="utf-8"))

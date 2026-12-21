@@ -1,0 +1,8 @@
+type: lobsters
+# Time in seconds between polls. 900 seconds is 15 minutes.
+interval_seconds: 900
+options:
+  # Choose hottest, newest, or active.
+  listing: hottest
+  # Maximum stories per poll from the first page. Valid range is 1–25.
+  limit: 25

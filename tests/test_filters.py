@@ -16,16 +16,17 @@ def item(now):
     )
 
 
+@pytest.mark.parametrize(("rule", "metric"), [("min_score", "score"), ("min_comments", "comment_count")])
 @pytest.mark.parametrize("keep_missing", [False, True])
-def test_min_score_only_checks_the_normalized_score(item, now, keep_missing):
-    low = replace(item, metrics={"score": 9.5})
-    boundary = replace(item, metrics={"score": 10})
-    high = replace(item, metrics={"score": 12})
-    missing = replace(item, metrics={"votes": 25}, metadata={"score": 25})
+def test_minimum_filters_only_check_their_normalized_metric(item, now, keep_missing, rule, metric):
+    low = replace(item, metrics={metric: 9.5})
+    boundary = replace(item, metrics={metric: 10})
+    high = replace(item, metrics={metric: 12})
+    missing = replace(item, metrics={"votes": 25}, metadata={metric: 25})
     options = {"threshold": 10}
     if keep_missing:
         options["on_missing"] = "keep"
-    processor = default_registry().processors.build("min_score", options)
+    processor = default_registry().processors.build(rule, options)
 
     selected = processor.process((low, boundary, high, missing), ProcessContext(feed_id="feed", now=now))
 

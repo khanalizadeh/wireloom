@@ -17,6 +17,10 @@ from .config.schemas import EngineConfig, StorageConfig
 from .registry import AdapterExample, AdapterRegistry, UnknownAdapterError
 
 PROJECT_CONFIG = "wireloom.yaml"
+_SOURCE_FILTERS = {
+    "hackernews": {"min_score": 50, "min_comments": 5},
+    "lobsters": {"min_score": 10, "min_comments": 2},
+}
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -114,11 +118,16 @@ sources:"""]
                   "feeds:", "  news:", "    sources:"))
     for name in source_examples:
         lines.append(f"      - source: {json.dumps(name)}")
-        if name == "hackernews" and "min_score" not in processor_examples:
-            lines.extend(("        # This filter applies only to this source in this feed.",
-                          "        # Keep stories with at least 50 points. Missing scores can be kept or dropped.",
-                          "        processors:", "          - type: min_score",
-                          "            options: {threshold: 50, on_missing: drop}"))
+        filters = {
+            rule: threshold for rule, threshold in _SOURCE_FILTERS.get(name, {}).items()
+            if rule not in processor_examples
+        }
+        if filters:
+            lines.extend(("        # Stories must meet all thresholds listed for this source.",
+                          "        processors:"))
+            for rule, threshold in filters.items():
+                lines.extend((f"          - type: {rule}",
+                              f"            options: {{threshold: {threshold}, on_missing: drop}}"))
     lines.append("    # Feed-wide processors run in order after the filters on individual sources.")
     if processor_examples:
         lines.append("    processors:")

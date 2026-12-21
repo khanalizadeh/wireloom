@@ -2,6 +2,7 @@
 
 from ..processors.filters import (
     KeywordFilter, KeywordOptions, MaxAgeFilter, MaxAgeOptions, MinScoreFilter, MinScoreOptions,
+    MinimumMetricFilter, MinimumMetricOptions,
 )
 from ..publishers.console import ConsolePublisher
 from ..publishers.discord import DiscordOptions, DiscordPublisher, DiscordRateLimits
@@ -12,6 +13,7 @@ from ..publishers.telegram.format import DIGEST_MAX_ITEMS
 from ..publishers.telegram.publisher import TelegramArticleOptions, TelegramArticlePublisher
 from ..registry import AdapterExample, AdapterOptions, Registry
 from ..sources.hackernews import HackerNewsOptions, HackerNewsSource
+from ..sources.lobsters import LobstersOptions, LobstersSource
 
 
 def default_registry() -> Registry:
@@ -21,6 +23,8 @@ def default_registry() -> Registry:
     telegram_rate_limits = TelegramRateLimits()
     registry.sources.register("hackernews", HackerNewsOptions, HackerNewsSource,
                               example=AdapterExample.from_package("wireloom.sources.hackernews"))
+    registry.sources.register("lobsters", LobstersOptions, LobstersSource,
+                              example=AdapterExample.from_package("wireloom.sources.lobsters"))
     registry.publishers.register_digest(
         "telegram", TelegramOptions,
         lambda options: TelegramPublisher(options, rate_limits=telegram_rate_limits), max_items=DIGEST_MAX_ITEMS,
@@ -51,6 +55,10 @@ def default_registry() -> Registry:
     registry.processors.register("min_score", MinScoreOptions, MinScoreFilter, example=AdapterExample(
         "type: min_score\noptions: {threshold: 50, on_missing: drop}\n",
     ))
+    registry.processors.register(
+        "min_comments", MinimumMetricOptions, lambda options: MinimumMetricFilter(options, "comment_count"),
+        example=AdapterExample("type: min_comments\noptions: {threshold: 5, on_missing: drop}\n"),
+    )
     registry.processors.register("max_age", MaxAgeOptions, MaxAgeFilter, example=AdapterExample(
         "type: max_age\noptions: {hours: 48, on_missing: drop}\n",
     ))

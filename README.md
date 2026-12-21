@@ -151,8 +151,31 @@ The `console` publisher takes an empty `options` map. Refer to credentials by en
 | Type | Options and behavior |
 | --- | --- |
 | `min_score` | Keeps items whose `metrics.score` is at least the required nonnegative integer `threshold`. Missing scores use `on_missing`, which defaults to `drop` and also accepts `keep`. |
+| `min_comments` | Keeps items whose `metrics.comment_count` is at least the required nonnegative integer `threshold`. Missing counts use `on_missing`, which defaults to `drop` and also accepts `keep`. |
 | `max_age` | Keeps items published at or after the cutoff computed from the run start minus the required positive, finite `hours`. This includes future publication times. Missing `published_at` values use `on_missing`, which defaults to `drop` and also accepts `keep`. |
 | `keyword` | Requires a nonempty `keywords` list of nonblank strings. Matches are case-insensitive substrings in the title or summary. `mode: include` (default) keeps any match and `mode: exclude` drops any match. Use two rules to combine inclusion and exclusion. |
+
+### Keep feeds quieter
+
+New projects start with source-specific thresholds. A story must meet both thresholds when both rules are enabled.
+
+| Source | Minimum score | Minimum comments |
+| --- | ---: | ---: |
+| Hacker News | 50 | 5 |
+| Lobsters | 10 | 2 |
+
+For an existing project, add rules under the source entry in `feeds.<id>.sources`. This example uses the Lobsters thresholds. Set `source` to the name of your configured source instance.
+
+```yaml
+- source: lobsters
+  processors:
+    - type: min_score
+      options: {threshold: 10, on_missing: drop}
+    - type: min_comments
+      options: {threshold: 2, on_missing: drop}
+```
+
+Add `max_age` to skip older stories or `keyword` in include or exclude mode to control which topics arrive. Digest delivery can group qualifying stories into fewer notifications. Use `wireloom run . --dry-run` to preview the filters before making deliveries.
 
 ## Hacker News
 
@@ -179,6 +202,10 @@ The first writable poll records the latest Hacker News item ID as its starting p
 The watch window starts at publication time when supplied, or at discovery time. It continues after a story leaves the listing and expires after `window_hours`. The source supplies updated scores to the usual feed filters. For a 20-point cutoff, use a feed-level `min_score` rule with `threshold: 20`. Publisher history still prevents a second successful delivery to the same destination.
 
 The cutoff and watchlist persist across restarts for the same source ID and database. A new named source instance starts its own watchlist. A dry run can preview eligible observations from an existing watchlist. Initializing a new watchlist requires a writable run, so its first dry run shows zero deliveries. Stories can be missed if they leave the returned listing between discovery polls, or if a score crosses the threshold and drops before a refresh. [Official Hacker News API](https://github.com/HackerNews/API#live-data)
+
+## Lobsters
+
+Use `type: lobsters` with `listing: hottest` (default), `newest`, or `active`. Each poll reads the first page in listing order. `limit` defaults to 25 and accepts integers from 1 to 25. Stories include scores, comment counts, tags, and discussion links when available. Stories without a usable article URL use their discussion link. To create a starter project, run `wireloom new my-news -s lobsters -p console`. [Lobsters listing routes](https://github.com/lobsters/lobsters/blob/main/config/routes.rb)
 
 ## Experimental adapters
 

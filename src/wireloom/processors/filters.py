@@ -11,21 +11,31 @@ from ..models import NewsItem
 from ..registry import AdapterOptions
 
 
-class MinScoreOptions(AdapterOptions):
+class MinimumMetricOptions(AdapterOptions):
     threshold: int = Field(ge=0)
     on_missing: Literal["drop", "keep"] = "drop"
 
 
-class MinScoreFilter:
-    def __init__(self, options: MinScoreOptions) -> None:
+class MinimumMetricFilter:
+    def __init__(self, options: MinimumMetricOptions, metric: str) -> None:
         self.threshold = options.threshold
         self.keep_missing = options.on_missing == "keep"
+        self.metric = metric
 
     def process(self, items: Sequence[NewsItem], context: ProcessContext, /) -> tuple[NewsItem, ...]:
-        return tuple(item for item in items if self._passes(item.metrics.get("score")))
+        return tuple(item for item in items if self._passes(item.metrics.get(self.metric)))
 
-    def _passes(self, score: int | float | None) -> bool:
-        return self.keep_missing if score is None else score >= self.threshold
+    def _passes(self, value: int | float | None) -> bool:
+        return self.keep_missing if value is None else value >= self.threshold
+
+
+class MinScoreOptions(MinimumMetricOptions):
+    pass
+
+
+class MinScoreFilter(MinimumMetricFilter):
+    def __init__(self, options: MinScoreOptions) -> None:
+        super().__init__(options, "score")
 
 
 class MaxAgeOptions(AdapterOptions):

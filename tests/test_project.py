@@ -64,6 +64,20 @@ def test_scaffold_uses_one_commented_yaml_and_start_uses_local_environment(tmp_p
     assert "token-bearing-invalid-line" not in error
 
 
+def test_scaffold_uses_separate_engagement_thresholds_for_each_source(tmp_path):
+    project = tmp_path / "news"
+    assert main(["new", str(project), "-s", "hackernews", "-s", "lobsters"]) == 0
+    config = load_config(project / "wireloom.yaml")
+    thresholds = {
+        entry.source: {rule.type: rule.options["threshold"] for rule in entry.processors}
+        for entry in config.feeds["news"].sources
+    }
+    assert thresholds == {
+        "hackernews": {"min_score": 50, "min_comments": 5},
+        "lobsters": {"min_score": 10, "min_comments": 2},
+    }
+
+
 def test_external_python_plugin_is_discoverable_only_when_listed(tmp_path, monkeypatch, capsys):
     (tmp_path / "my_source.py").write_text(r"""
 from wireloom.interfaces import FetchResult
@@ -165,6 +179,7 @@ def test_scaffolded_hn_shares_fetch_and_sends_telegram_digest_once(tmp_path, mon
             return httpx.Response(200, json={
                 "id": item_id, "type": "story", "title": f"Story {item_id} 🗞️",
                 "url": f"https://example.test/{item_id}", "score": item_id * 50,
+                "descendants": 4 if item_id == 1 else 5,
             })
         assert request.url.host == "api.telegram.org"
         messages.append(json.loads(request.content))
@@ -182,11 +197,10 @@ def test_scaffolded_hn_shares_fetch_and_sends_telegram_digest_once(tmp_path, mon
         return asyncio.run(run_once(config, registry, now=at, dry_run=dry_run))
 
     database = project / "data" / "wireloom.sqlite3"
-    assert len(run(now, dry_run=True)) == 5
+    assert len(run(now, dry_run=True)) == 4
     assert not database.exists()
-    assert len(run(now)) == 3
+    assert [delivery.item.provider_item_id for delivery in run(now)] == ["2", "3"]
     assert not messages
-    assert ["Story 1" in line for line in capsys.readouterr().out.splitlines()[-3:]] == [True, False, False]
     assert run(now + timedelta(seconds=899)) == ()
     assert len(run(now + timedelta(seconds=900))) == 2
     assert run(now + timedelta(seconds=1800)) == ()
