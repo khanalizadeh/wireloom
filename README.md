@@ -209,6 +209,14 @@ Set `options.format.show_source: false` to hide the source line. Set `options.fo
 
 Each Telegram attempt makes one HTTP request with a 10-second deadline. Wireloom records Telegram's message ID when available. The continuous service handles retries and shares Telegram flood-control waits between destinations using the same bot. In single-run mode, wait for Telegram's reported delay before rerunning. A timeout can leave delivery unconfirmed, so retrying may duplicate a message Telegram already accepted. Dry-run previews pending destinations without loading bot tokens or submitting messages. [Telegram flood-control response](https://core.telegram.org/bots/api#responseparameters)
 
+### Full articles in Telegram
+
+Use `type: telegram-article` for one post per item, with the same `options.token_env` and `options.chat_id` as the Telegram publisher. Enable the RSS source with `wireloom.sources.rss` in the root `plugins` list and route the feed to the new publisher.
+
+When the feed provides RSS `content:encoded` or inline Atom `content`, the post includes the article text under a collapsed **Read full article** section. With a headline and summary alone, the post shows the headline and original link. Wireloom uses the feed contents and does not fetch the linked page.
+
+The article preserves basic formatting, including headings, paragraphs, bold, italics, and lists. Set `options.include_images: false` to omit inline HTTP(S) images or `options.include_inline_links: false` to keep inline link text without making it clickable. Both options default to `true`. The post's **Original link** is always available.
+
 ## Contributing and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for adapter contracts, registration, and test guidance. Wireloom is available under the [MIT License](LICENSE).

@@ -6,6 +6,7 @@ import os
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from html import escape
 from time import monotonic
 
 import httpx
@@ -15,6 +16,8 @@ from ...interfaces import AdapterFailureReason, DeliveryReceipt, PermanentAdapte
 from ...models import NewsItem
 from ...registry import AdapterOptions
 from ...sources.http import Document, RequestPaused, open_client, retry_after_seconds, send_document
+from ...sources.normalize import web_url
+from .article import format_article_body
 from .format import TelegramFormat, format_digest, format_message
 
 _API = "https://api.telegram.org"
@@ -25,10 +28,9 @@ _NUMERIC_CHAT_ID = re.compile(r"-?[0-9]{1,16}")
 _MAX_CHAT_ID = (1 << 52) - 1
 
 
-class TelegramOptions(AdapterOptions):
+class _TelegramDestinationOptions(AdapterOptions):
     token_env: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
     chat_id: int | str
-    format: TelegramFormat = Field(default_factory=TelegramFormat)
 
     @field_validator("chat_id", mode="before")
     @classmethod
@@ -42,6 +44,15 @@ class TelegramOptions(AdapterOptions):
         if type(value) is not int or value == 0 or abs(value) > _MAX_CHAT_ID:
             raise ValueError("Expected a nonzero Telegram chat ID within the 52-bit range")
         return value
+
+
+class TelegramOptions(_TelegramDestinationOptions):
+    format: TelegramFormat = Field(default_factory=TelegramFormat)
+
+
+class TelegramArticleOptions(_TelegramDestinationOptions):
+    include_images: bool = True
+    include_inline_links: bool = True
 
 
 @contextmanager
@@ -64,7 +75,7 @@ def _redact_request_logs() -> Iterator[None]:
         logger.removeFilter(redact)
 
 
-def _receipt(document: Document, label: str) -> DeliveryReceipt:
+def _receipt(document: Document, label: str, method: str = "sendMessage") -> DeliveryReceipt:
     try:
         body = json.loads(document.body)
     except (ValueError, RecursionError):
@@ -78,14 +89,14 @@ def _receipt(document: Document, label: str) -> DeliveryReceipt:
         code = body.get("error_code")
         if body.get("ok") is not False or type(code) is not int or not 400 <= code < 600:
             raise RetryableAdapterError(
-                f"{label} returned an invalid sendMessage response; delivery is unconfirmed",
+                f"{label} returned an invalid {method} response; delivery is unconfirmed",
                 reason=AdapterFailureReason.INVALID_RESPONSE,
             )
         status = code
 
     parameters = body.get("parameters")
     parameters = parameters if isinstance(parameters, dict) else {}
-    error = f"{label} rejected sendMessage (code {status})"
+    error = f"{label} rejected {method} (code {status})"
     if status == 429:
         wait = retry_after_seconds(document.retry_after)
         delay = parameters.get("retry_after")
@@ -141,25 +152,18 @@ class TelegramRateLimits:
             self._blocked_until[bot_id] = max(previous, deadline)
 
 
-class TelegramPublisher:
+class _TelegramSender:
     def __init__(
-        self, options: TelegramOptions, *, transport: httpx.AsyncBaseTransport | None = None,
+        self, options: _TelegramDestinationOptions, *, transport: httpx.AsyncBaseTransport | None = None,
         rate_limits: TelegramRateLimits | None = None,
     ) -> None:
         self.options = options
         self.transport = transport
         self.rate_limits = rate_limits if rate_limits is not None else TelegramRateLimits()
 
-    async def publish(self, item: NewsItem, context: PublishContext, /) -> DeliveryReceipt:
-        return await self._send(format_message(item, self.options.format), context.publisher_id)
-
-    async def publish_digest(
-        self, entries: Sequence[tuple[NewsItem, PublishContext]], /,
+    async def _send(
+        self, message: dict[str, object], publisher_id: str, *, method: str = "sendMessage",
     ) -> DeliveryReceipt:
-        message = format_digest([item for item, _ in entries], self.options.format)
-        return await self._send(message, entries[0][1].publisher_id)
-
-    async def _send(self, message: dict[str, object], publisher_id: str) -> DeliveryReceipt:
         token = os.environ.get(self.options.token_env, "").strip()
         if not _TOKEN.fullmatch(token):
             raise PermanentAdapterError(f"Set {self.options.token_env} to a valid Telegram bot token from BotFather",
@@ -171,10 +175,54 @@ class TelegramPublisher:
         payload = {"chat_id": self.options.chat_id, **message}
         with _redact_request_logs():
             async with open_client(self.transport, follow_redirects=False) as client:
-                request = client.build_request("POST", f"{_API}/bot{token}/sendMessage", json=payload)
+                request = client.build_request("POST", f"{_API}/bot{token}/{method}", json=payload)
                 response = await send_document(client, request, label=label, read_error_response=True)
         try:
-            return _receipt(response, label)
+            return _receipt(response, label, method)
         except RequestPaused as error:
             self.rate_limits.defer(bot_id, error.retry_after_seconds)
             raise
+
+
+class TelegramPublisher(_TelegramSender):
+    def __init__(
+        self, options: TelegramOptions, *, transport: httpx.AsyncBaseTransport | None = None,
+        rate_limits: TelegramRateLimits | None = None,
+    ) -> None:
+        super().__init__(options, transport=transport, rate_limits=rate_limits)
+        self.format = options.format
+
+    async def publish(self, item: NewsItem, context: PublishContext, /) -> DeliveryReceipt:
+        return await self._send(format_message(item, self.format), context.publisher_id)
+
+    async def publish_digest(
+        self, entries: Sequence[tuple[NewsItem, PublishContext]], /,
+    ) -> DeliveryReceipt:
+        message = format_digest([item for item, _ in entries], self.format)
+        return await self._send(message, entries[0][1].publisher_id)
+
+
+class TelegramArticlePublisher(_TelegramSender):
+    def __init__(
+        self, options: TelegramArticleOptions, *, transport: httpx.AsyncBaseTransport | None = None,
+        rate_limits: TelegramRateLimits | None = None,
+    ) -> None:
+        super().__init__(options, transport=transport, rate_limits=rate_limits)
+        self.include_images = options.include_images
+        self.include_inline_links = options.include_inline_links
+
+    async def publish(self, item: NewsItem, context: PublishContext, /) -> DeliveryReceipt:
+        body = format_article_body(
+            item, include_images=self.include_images, include_inline_links=self.include_inline_links,
+        )
+        if not body:
+            message = format_message(item, TelegramFormat(show_source=False))
+            return await self._send(message, context.publisher_id)
+
+        url = web_url(item.url)
+        parts = [f"<p><b>{escape(item.title)}</b></p>"]
+        if url:
+            parts.append(f'<p><a href="{escape(url)}">Original link</a></p>')
+        parts.append(f"<details><summary>Read full article</summary>{body}</details>")
+        message = {"rich_message": {"html": "".join(parts)}}
+        return await self._send(message, context.publisher_id, method="sendRichMessage")

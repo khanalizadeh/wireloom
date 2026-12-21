@@ -6,6 +6,7 @@ from ..processors.filters import (
 from ..publishers.console import ConsolePublisher
 from ..publishers.telegram import TelegramOptions, TelegramPublisher, TelegramRateLimits
 from ..publishers.telegram.format import DIGEST_MAX_ITEMS
+from ..publishers.telegram.publisher import TelegramArticleOptions, TelegramArticlePublisher
 from ..registry import AdapterExample, AdapterOptions, Registry
 from ..sources.hackernews import HackerNewsOptions, HackerNewsSource
 
@@ -20,6 +21,14 @@ def default_registry() -> Registry:
         "telegram", TelegramOptions,
         lambda options: TelegramPublisher(options, rate_limits=telegram_rate_limits), max_items=DIGEST_MAX_ITEMS,
         example=AdapterExample.from_package("wireloom.publishers.telegram", "WIRELOOM_TELEGRAM_TOKEN"),
+    )
+    registry.publishers.register(
+        "telegram-article", TelegramArticleOptions,
+        lambda options: TelegramArticlePublisher(options, rate_limits=telegram_rate_limits),
+        example=AdapterExample(
+            "type: telegram-article\noptions:\n  token_env: WIRELOOM_TELEGRAM_TOKEN\n  chat_id: '@your_channel'\n",
+            "WIRELOOM_TELEGRAM_TOKEN",
+        ),
     )
     registry.publishers.register_digest("console", AdapterOptions, lambda _: ConsolePublisher(), max_items=100,
                                         example=AdapterExample.from_package("wireloom.publishers.console"))

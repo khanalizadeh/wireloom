@@ -45,6 +45,8 @@ class NewsItem:
     summary: str | None = None
     metrics: Mapping[str, int | float] = field(default_factory=dict)
     metadata: Mapping[str, MetadataValue] = field(default_factory=dict)
+    article_text: str | None = None
+    article_html: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "retrieved_at", _utc(self.retrieved_at, "retrieved_at"))

@@ -106,6 +106,7 @@ def _encode_item(item: NewsItem) -> str:
         "retrieved_at": _timestamp(item.retrieved_at),
         "published_at": _timestamp(item.published_at) if item.published_at is not None else None,
         "summary": item.summary, "metrics": item.metrics, "metadata": item.metadata,
+        "article_text": item.article_text, "article_html": item.article_html,
     }, default=dict)
 
 

@@ -323,3 +323,67 @@ def test_cli_dry_run_needs_no_tokens_or_http_clients(example_config, monkeypatch
     assert main(["run", "--config", str(config), "--dry-run"]) == 0
     assert "Dry run: 3 planned deliveries" in capsys.readouterr().out
     assert not database.exists()
+
+@pytest.mark.parametrize("has_article", [True, False])
+def test_article_publisher_uses_feed_content_and_ignores_summary(options, now, has_article):
+    from wireloom.sources.http import Document
+    from wireloom.sources.rss.adapter import _parse_feed
+
+    body = "News & analysis. " * 300
+    content = (
+        f"<content:encoded><![CDATA[<p>{body.replace('&', '&amp;')}</p>"
+        "<p>Final paragraph.</p>]]></content:encoded>"
+        if has_article else ""
+    )
+    feed = f"""<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel><title>News</title><item>
+      <title>News &amp; analysis</title><link>https://example.test/article</link>
+      <description>Only an excerpt.</description>{content}
+      </item></channel></rss>"""
+    document = Document(feed.encode(), "https://example.test/feed", "application/rss+xml")
+    (item,) = _parse_feed(document, "news", "rss", now).items
+
+    def handle(request):
+        payload = json.loads(request.content)
+        assert payload["chat_id"] == "@technology"
+        assert "Only an excerpt." not in request.content.decode()
+        if has_article:
+            assert request.url.path.endswith("/sendRichMessage")
+            assert payload["rich_message"]["html"] == (
+                '<p><b>News &amp; analysis</b></p>'
+                '<p><a href="https://example.test/article">Original link</a></p>'
+                '<details><summary>Read full article</summary>'
+                f"<p>{body.replace('&', '&amp;')}</p><p>Final paragraph.</p></details>"
+            )
+        else:
+            assert request.url.path.endswith("/sendMessage")
+            assert payload["text"] == "News & analysis\n\nOriginal link"
+            assert payload["entities"][-1]["url"] == item.url
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 42}})
+
+    article_options = telegram.TelegramArticleOptions(token_env=options.token_env, chat_id=options.chat_id)
+    publisher = telegram.TelegramArticlePublisher(article_options, transport=httpx.MockTransport(handle))
+    context = PublishContext(feed_id="news", publisher_id="telegram-article")
+    assert asyncio.run(publisher.publish(item, context)).remote_id == "42"
+
+
+@pytest.mark.parametrize("include_images", [True, False])
+@pytest.mark.parametrize("include_inline_links", [True, False])
+def test_article_body_keeps_formatting_with_independent_media_toggles(item, include_images, include_inline_links):
+    from wireloom.publishers.telegram.article import format_article_body
+
+    article = replace(item, article_html=(
+        '<h2>Section</h2><p><strong>Bold</strong> and <em>emphasis</em> '
+        '<a href="/reference">reference</a><img src="/photo.jpg">'
+        '<a href="javascript:invalid">invalid link</a></p>'
+        '<ul><li>List item</li></ul>'
+    ))
+    html = format_article_body(article, include_images=include_images, include_inline_links=include_inline_links)
+    assert '<h2>Section</h2>' in html
+    assert '<strong>Bold</strong> and <em>emphasis</em>' in html
+    assert '<ul><li>List item</li></ul>' in html
+    assert ('</p><img src="https://example.test/photo.jpg"><p>' in html) == include_images
+    assert ('<a href="https://example.test/reference">reference</a>' in html) == include_inline_links
+    assert "reference" in html
+    assert "invalid link" in html
+    assert "javascript:" not in html

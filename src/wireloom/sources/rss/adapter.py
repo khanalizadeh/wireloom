@@ -54,6 +54,21 @@ def _entry_text(entry: dict, field: str) -> str | None:
     return plain_text(entry.get(field), html=detail.get("type") in {"text/html", "application/xhtml+xml"})
 
 
+def _article_body(entry: dict) -> tuple[str | None, str | None]:
+    for content in entry.get("content", ()):
+        media_type = content.get("type")
+        if content.get("src") or media_type not in {"text/plain", "text/html", "application/xhtml+xml"}:
+            continue
+        value = content.get("value")
+        if not isinstance(value, str) or not value.strip():
+            continue
+        is_html = media_type != "text/plain"
+        text = plain_text(value, html=is_html, preserve_lines=True)
+        if is_html or text:
+            return text, value if is_html else None
+    return None, None
+
+
 def _parse_feed(document: Document, source_id: str, provider: str, retrieved_at: datetime) -> FetchResult:
     # Bytes keep feedparser on the already-downloaded document. The response URL
     # lets it resolve relative item links after redirects and xml:base processing.
@@ -75,6 +90,7 @@ def _parse_feed(document: Document, source_id: str, provider: str, retrieved_at:
         if title is None or url is None:
             continue
         provider_id = entry.get("id")
+        article_text, article_html = _article_body(entry)
         items.append(NewsItem(
             source_id=source_id,
             provider=provider,
@@ -85,6 +101,8 @@ def _parse_feed(document: Document, source_id: str, provider: str, retrieved_at:
             published_at=_publication_time(entry.get("published")),
             retrieved_at=retrieved_at,
             summary=_entry_text(entry, "summary"),
+            article_text=article_text,
+            article_html=article_html,
         ))
 
     if feed.bozo:
