@@ -4,7 +4,7 @@ Wireloom collects the information you follow, applies your feed rules, and deliv
 
 ## v0.1.0 preview
 
-This proof of concept supports Hacker News feeds delivered to Telegram, email, or console output. It includes a single-file project scaffold, polling and score tracking, immediate and digest delivery, and per-project SQLite state. Use the local demo to try it without credentials. The YAML schema and Python plugin interfaces may evolve before a stable release.
+This proof of concept supports Hacker News feeds delivered to Telegram, Discord, email, or console output. It includes a single-file project scaffold, polling and score tracking, immediate and digest delivery, and per-project SQLite state. Use the local demo to try it without credentials. The YAML schema and Python plugin interfaces may evolve before a stable release.
 
 ## Deploy on a Linux server
 
@@ -240,6 +240,30 @@ Use `type: telegram-article` for one post per item, with the same `options.token
 When the feed provides RSS `content:encoded` or inline Atom `content`, the post includes the article text under a collapsed **Read full article** section. With a headline and summary alone, the post shows the headline and original link. Wireloom uses the feed contents and does not fetch the linked page.
 
 The article preserves basic formatting, including headings, paragraphs, bold, italics, and lists. Set `options.include_images: false` to omit inline HTTP(S) images or `options.include_inline_links: false` to keep inline link text without making it clickable. Both options default to `true`. The post's **Original link** is always available.
+
+## Discord
+
+Create an incoming webhook in the target channel's **Edit Channel → Integrations → Webhooks** settings and copy its URL. Keep the full URL private in the project’s `.env` file or process environment. [Discord webhook setup](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks)
+
+```shell
+wireloom new my-news -s hackernews -p discord
+wireloom run my-news --dry-run
+```
+
+In the generated project, copy `.env.example` to `.env` and set `WIRELOOM_DISCORD_WEBHOOK_URL` to the copied URL. In an existing project, add this publisher and include its ID in the feed's `publishers` list.
+
+```yaml
+publishers:
+  discord:
+    type: discord
+    options:
+      webhook_url_env: WIRELOOM_DISCORD_WEBHOOK_URL
+      # thread_id: "123456789012345678"
+```
+
+Use a separate publisher and environment variable for each webhook destination. Set `thread_id` to a quoted ID to post to an existing thread under the webhook's channel. Forum and media channels require a thread ID in Wireloom. Once the dry run shows the expected items and routes, use `wireloom start my-news` for continuous delivery or run once without `--dry-run`. [Discord Execute Webhook](https://docs.discord.com/developers/resources/webhook#execute-webhook)
+
+Discord uses individual delivery and posts one embed per item with its title, original link, and available summary. Wireloom disables mentions and records the confirmed Discord message ID. The continuous service retries transient failures and respects Discord's rate-limit delays. In single-run mode, wait for the reported delay before rerunning if Discord returns a rate limit. A timeout can leave delivery unconfirmed, so retrying may duplicate a post Discord already accepted. [Discord rate limits](https://docs.discord.com/developers/topics/rate-limits)
 
 ## Contributing and license
 

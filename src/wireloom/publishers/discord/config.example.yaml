@@ -1,0 +1,6 @@
+type: discord
+options:
+  # Put the copied Discord webhook URL in this environment variable.
+  webhook_url_env: WIRELOOM_DISCORD_WEBHOOK_URL
+  # Uncomment to post to an existing thread, including a forum or media post.
+  # thread_id: "123456789012345678"

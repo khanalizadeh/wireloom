@@ -4,6 +4,7 @@ from ..processors.filters import (
     KeywordFilter, KeywordOptions, MaxAgeFilter, MaxAgeOptions, MinScoreFilter, MinScoreOptions,
 )
 from ..publishers.console import ConsolePublisher
+from ..publishers.discord import DiscordOptions, DiscordPublisher, DiscordRateLimits
 from ..publishers.mail import MailOptions, MailPublisher
 from ..publishers.mail_digest import MailDigestPublisher
 from ..publishers.telegram import TelegramOptions, TelegramPublisher, TelegramRateLimits
@@ -16,6 +17,7 @@ from ..sources.hackernews import HackerNewsOptions, HackerNewsSource
 def default_registry() -> Registry:
     """Return a fresh registry of built-in adapter types."""
     registry = Registry()
+    discord_rate_limits = DiscordRateLimits()
     telegram_rate_limits = TelegramRateLimits()
     registry.sources.register("hackernews", HackerNewsOptions, HackerNewsSource,
                               example=AdapterExample.from_package("wireloom.sources.hackernews"))
@@ -34,6 +36,10 @@ def default_registry() -> Registry:
     )
     registry.publishers.register_digest("console", AdapterOptions, lambda _: ConsolePublisher(), max_items=100,
                                         example=AdapterExample.from_package("wireloom.publishers.console"))
+    registry.publishers.register(
+        "discord", DiscordOptions, lambda options: DiscordPublisher(options, rate_limits=discord_rate_limits),
+        example=AdapterExample.from_package("wireloom.publishers.discord", "WIRELOOM_DISCORD_WEBHOOK_URL"),
+    )
     registry.publishers.register(
         "mail", MailOptions, MailPublisher,
         example=AdapterExample.from_package("wireloom.publishers.mail", "WIRELOOM_SMTP_PASSWORD"),
