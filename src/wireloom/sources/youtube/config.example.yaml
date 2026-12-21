@@ -1,0 +1,6 @@
+type: youtube
+# Time in seconds between upload checks.
+interval_seconds: 300
+options:
+  # Replace the Google for Developers channel ID with the channel you want to follow.
+  channel_id: UC_x5XG1OV2P6uZZ5FSM9Ttw

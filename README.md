@@ -135,7 +135,7 @@ Copy the whole example directory to deploy a split configuration. The root YAML 
 | Field | Schema |
 | --- | --- |
 | `version` | Required integer, currently `1`. |
-| `plugins` | Optional list of installed Python modules that register extra plugin types. |
+| `plugins` | Optional list of installed Python plugin modules. Wireloom also loads the modules required by their manifests. |
 | `storage.path` | Optional nonblank SQLite file path, default `./data/wireloom.sqlite3`. |
 | `engine` | Optional continuous-service concurrency, deadline, and retry settings. |
 | `sources.<id>` | Required `type` and positive integer `interval_seconds`. Optional `options` map holds retrieval settings. |
@@ -212,6 +212,8 @@ Use `type: lobsters` with `listing: hottest` (default), `newest`, or `active`. E
 Projects can opt in to the earlier RSS/Atom and Reddit adapters by listing `wireloom.sources.rss` or `wireloom.sources.reddit` in the root `plugins` list. The network-free demo enables `wireloom.sources.mock` the same way. To try the combined example, replace the illustrative RSS URL with a feed you have permission to retrieve, then run `wireloom run --config examples/sources.yaml --dry-run`. [Combined source example](examples/sources.yaml) · [Local demo](examples/local-demo/)
 
 - **RSS/Atom.** `url` is a required HTTP(S) feed URL. The adapter uses each configured feed URL as its provider namespace because GUIDs may be feed-local. It reads entry titles, links, summaries, and IDs when available. Entries need a title and an HTTP(S) link. An explicit publication date with a known offset is stored in UTC. Update-only dates and absent scores stay missing. A feed with recoverable XML issues can still contribute its usable entries.
+
+- **YouTube.** Add `wireloom.sources.youtube` to `plugins` and configure a source with `type: youtube` and `options.channel_id` set to the public channel's `UC…` ID. Wireloom loads the RSS/Atom plugin automatically. Each poll can pick up new video uploads using the video's feed ID to avoid duplicate deliveries. The first poll can include recent uploads already in the feed. To scaffold a project that polls every five minutes, run `wireloom new my-videos --plugin wireloom.sources.youtube -s youtube`, then replace the example channel ID. [YouTube source example](src/wireloom/sources/youtube/config.example.yaml)
 
 Each HTTP retrieval has a 10-second deadline and accepts documents up to 5 MiB. The adapters identify themselves as `Wireloom`, follow up to five redirects, and perform no automatic retries. If HN requests are throttled, the adapter stops fetching new groups. Unavailable or unreadable feeds report an adapter error through the CLI.
 

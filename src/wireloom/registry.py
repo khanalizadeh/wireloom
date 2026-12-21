@@ -127,3 +127,27 @@ class Registry:
     processors: AdapterRegistry[Processor] = field(default_factory=AdapterRegistry)
     publishers: PublisherRegistry = field(default_factory=PublisherRegistry)
     _loaded_plugins: set[str] = field(default_factory=set, init=False, repr=False)
+
+    def _register_plugin(self, name: str, manifest: "PluginManifest") -> None:
+        # A failed hook must leave its adapter names available for a retry.
+        sources = self.sources._definitions.copy()
+        processors = self.processors._definitions.copy()
+        publishers = self.publishers._definitions.copy()
+        digest_limits = self.publishers._digest_limits.copy()
+        try:
+            manifest.register(self)
+        except BaseException:
+            self.sources._definitions = sources
+            self.processors._definitions = processors
+            self.publishers._definitions = publishers
+            self.publishers._digest_limits = digest_limits
+            raise
+        self._loaded_plugins.add(name)
+
+
+@dataclass(frozen=True, slots=True)
+class PluginManifest:
+    """Registration hook and required Wireloom plugin module names."""
+
+    register: Callable[[Registry], None]
+    dependencies: tuple[str, ...]

@@ -82,7 +82,7 @@ def test_external_python_plugin_is_discoverable_only_when_listed(tmp_path, monke
     (tmp_path / "my_source.py").write_text(r"""
 from wireloom.interfaces import FetchResult
 from wireloom.models import NewsItem
-from wireloom.registry import AdapterExample, AdapterOptions
+from wireloom.registry import AdapterExample, AdapterOptions, PluginManifest
 
 class Options(AdapterOptions):
     title: str
@@ -102,9 +102,11 @@ def register(registry):
     registry.sources.register("external", Options, Source, example=AdapterExample(
         'type: external\ninterval_seconds: 45\noptions:\n  # Title used by this fixture.\n  title: External story',
     ))
+
+MANIFEST = PluginManifest(register=register, dependencies=())
 """, encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
-    for name in ("mock", "rss", "reddit", "external"):
+    for name in ("mock", "rss", "reddit", "youtube", "external"):
         with pytest.raises(UnknownAdapterError):
             default_registry().sources.validate_options(name, {})
     assert main(["new", str(tmp_path / "missing"), "-s", "external"]) == 1

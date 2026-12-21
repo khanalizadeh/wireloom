@@ -8,11 +8,11 @@ from typing import Any
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
-from ..registry import AdapterRegistry, Registry, UnknownAdapterError
-from .defaults import default_registry
+from ..registry import AdapterRegistry, PluginManifest, Registry, UnknownAdapterError
 from .schemas import PluginModule, ProcessorConfig, WireloomConfig
 
 _PLUGIN_NAMES = TypeAdapter(list[PluginModule])
+_PLUGIN_DEPENDENCIES = TypeAdapter(tuple[PluginModule, ...])
 
 
 class ConfigError(ValueError):
@@ -220,9 +220,18 @@ def register_plugins(modules: Sequence[str], registry: Registry) -> None:
         names = _PLUGIN_NAMES.validate_python(list(modules))
     except ValidationError as error:
         raise ConfigError("\n".join(_validation_errors(error, ("plugins",)))) from None
-    for index, name in enumerate(names):
-        if name in registry._loaded_plugins:
-            continue
+    plan: dict[str, tuple[PluginManifest, str]] = {}
+    visiting: list[str] = []
+
+    def resolve(name: str, origin: str) -> None:
+        if name in registry._loaded_plugins or name in plan:
+            return
+        if name in visiting:
+            cycle = " -> ".join([*visiting[visiting.index(name):], name])
+            raise ConfigError(f"{origin}: plugin dependency cycle: {cycle}")
+        location = origin
+        if visiting:
+            location += f" ({visiting[-1]} requires {name})"
         try:
             module = import_module(name)
         except ModuleNotFoundError as error:
@@ -231,20 +240,35 @@ def register_plugins(modules: Sequence[str], registry: Registry) -> None:
                 if error.name and (name == error.name or name.startswith(error.name + "."))
                 else f"plugin {name!r} has a missing dependency"
             )
-            raise ConfigError(f"plugins[{index}]: {message}") from None
+            raise ConfigError(f"{location}: {message}") from None
         except Exception as error:
-            raise ConfigError(f"plugins[{index}]: could not import {name!r} ({type(error).__name__})") from None
-        register = getattr(module, "register", None)
-        if not callable(register):
-            raise ConfigError(f"plugins[{index}]: {name!r} must define register(registry)")
+            raise ConfigError(f"{location}: could not import {name!r} ({type(error).__name__})") from None
+        manifest = getattr(module, "MANIFEST", None)
+        if not isinstance(manifest, PluginManifest) or not callable(manifest.register):
+            raise ConfigError(f"{location}: {name!r} must expose a PluginManifest as MANIFEST")
         try:
-            register(registry)
+            dependencies = _PLUGIN_DEPENDENCIES.validate_python(manifest.dependencies, strict=True)
+        except ValidationError:
+            raise ConfigError(f"{location}: {name!r} manifest dependencies must be a tuple of module names") from None
+
+        visiting.append(name)
+        for dependency in dependencies:
+            resolve(dependency, origin)
+        visiting.pop()
+        plan[name] = manifest, location
+
+    for index, name in enumerate(names):
+        resolve(name, f"plugins[{index}]")
+    for name, (manifest, location) in plan.items():
+        try:
+            registry._register_plugin(name, manifest)
         except Exception as error:
-            raise ConfigError(f"plugins[{index}]: {name!r} could not register adapters ({type(error).__name__})") from None
-        registry._loaded_plugins.add(name)
+            raise ConfigError(f"{location}: {name!r} could not register adapters ({type(error).__name__})") from None
 
 
 def _validate_config(data: Any, registry: Registry | None) -> WireloomConfig:
+    from .defaults import default_registry
+
     try:
         config = WireloomConfig.model_validate(data)
     except ValidationError as error:

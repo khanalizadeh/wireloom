@@ -30,10 +30,10 @@ To support digests, also implement `DigestPublisher.publish_digest(entries)` and
 
 ## Register and verify
 
-Expose `register(registry)` in an importable module. Register each type name, its `AdapterOptions` subclass, and its factory in the corresponding registry. A package that provides several plugins can register them in the same function.
+Expose `MANIFEST` as a `PluginManifest` in an importable module. Its registration hook adds each type name, its `AdapterOptions` subclass, and its factory to the corresponding registry. One hook can register several adapter types. Existing plugins that exposed only `register(registry)` can keep their hook and add the manifest shown here.
 
 ```python
-from wireloom.registry import AdapterExample
+from wireloom.registry import AdapterExample, PluginManifest
 
 from .adapter import MySource, MySourceOptions
 
@@ -45,7 +45,12 @@ def register(registry):
         MySource,
         example=AdapterExample.from_package(__package__, "MY_SOURCE_TOKEN"),
     )
+
+
+MANIFEST = PluginManifest(register=register, dependencies=())
 ```
+
+List required Wireloom plugin modules by their dotted import names in `dependencies`. For example, the YouTube plugin declares `("wireloom.sources.rss",)`. Wireloom validates the dependency graph before registration and registers each dependency once before any plugin that requires it. Declare Python distribution requirements in your package metadata.
 
 Ship `config.example.yaml` as package data. Use the same YAML mapping you would put under a named source, publisher, or processor. Keep comments that explain the options and supply safe placeholders for required settings. List credential variable names when constructing the example so scaffolding can populate `.env.example`. `AdapterExample` also accepts inline YAML text. Adapters whose options can be empty can use the generated minimal example.
 
@@ -67,7 +72,7 @@ sources:
     options: {}
 ```
 
-You can now reference `latest` from a feed. The same registration pattern works for processors and publishers. Wireloom imports only the additional modules explicitly listed by the project. Plugin modules execute Python code when imported, including during `validate`, so use trusted module lists and packages. Keep registration limited to factory and schema setup. Read credentials and perform I/O in fetch or publish methods. Factories receive validated options and are constructed by the engine when needed.
+You can now reference `latest` from a feed. The same registration pattern works for processors and publishers. Wireloom loads the default plugins, the modules listed by the project, and their declared dependencies. Plugin modules execute Python code when imported, including during `validate`, so use trusted module lists and packages. Keep registration limited to factory and schema setup. Read credentials and perform I/O in fetch or publish methods. Factories receive validated options and are constructed by the engine when needed.
 
 Python callers that run the engine directly should create a fresh `default_registry()` per project and pass it to both `load_config(..., registry=registry)` and the engine. For Docker, install the plugin package in your image. Test validation and a full pipeline run with the module declared in YAML and mocked provider I/O.
 
