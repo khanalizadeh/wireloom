@@ -4,7 +4,7 @@ Wireloom collects the information you follow, applies your feed rules, and deliv
 
 ## v0.1.0 preview
 
-This proof of concept supports Hacker News feeds delivered to Telegram or console output. It includes a single-file project scaffold, polling and score tracking, immediate and digest delivery, and per-project SQLite state. Use the local demo to try it without credentials. The YAML schema and Python plugin interfaces may evolve before a stable release.
+This proof of concept supports Hacker News feeds delivered to Telegram, email, or console output. It includes a single-file project scaffold, polling and score tracking, immediate and digest delivery, and per-project SQLite state. Use the local demo to try it without credentials. The YAML schema and Python plugin interfaces may evolve before a stable release.
 
 ## Deploy on a Linux server
 
@@ -96,6 +96,7 @@ delivery:
 | Omit `delivery` | Send each eligible item immediately. |
 | `mode: individual` with `interval_seconds` | Send the first item as soon as it is due, then space individual sends by at least the interval. |
 | `mode: digest` with `interval_seconds` and `batch_size` | Wait an interval from the oldest queued item and the last attempt, then send one batch. Overflow stays queued for later sends. Telegram allows 2–10 items per batch and console allows 2–100. A smaller available batch, including one item, is valid. |
+| `mail-digest` with `mode: digest` and `interval_seconds` | Send all items queued before the window closes in one email. The window starts when the first pending item is queued or at the last send attempt, whichever is later. Empty windows send no email. |
 
 Intervals are measured in seconds and carry across restarts. Digest windows are relative to queued work. Each digest is one operation and records the same receipt for each included item. Bounded retries for a failed send follow the engine retry policy. A one-shot run leaves work that is still waiting in SQLite. Use `start` to send when it becomes due.
 
@@ -196,6 +197,29 @@ Set `subreddit` to the bare subreddit name and `limit` to an integer from 1 to 1
 The adapter obtains an OAuth token with `client_credentials` and fetches one page of `new` posts from the configured subreddit on `oauth.reddit.com`. It uses the native post ID and saves scores, total comments, link flair, permalink, and available flags. It skips posts marked deleted or removed and omits author identifiers and post bodies from stored items. In continuous mode, access failures are isolated to the affected source. Rate-limit responses preserve Reddit's wait hint, and subreddit instances using the same client respect the observed cooldown within the same registry. Each process holds its own cooldown state, so wait for the reported interval before rerunning the CLI. [OAuth documentation](https://github.com/reddit-archive/reddit/wiki/OAuth2#application-only-oauth) · [Subreddit listing API](https://www.reddit.com/dev/api/#GET_%5Br_subreddit%5D_new)
 
 Wireloom stores Reddit items in SQLite before filtering during a regular run. Reddit requires removal of content it has deleted. Live runs that retain or republish content require a deletion process covering the database and retained outputs. Automatic Reddit deletion reconciliation is outside this adapter. [Data API retention rules](https://support.reddithelp.com/hc/en-us/articles/16160319875092-Reddit-Data-API-Wiki)
+
+## Email
+
+Use `type: mail` for one plain-text email per newly eligible item. Use `type: mail-digest` to collect items in one email. Set `delivery.interval_seconds` to the frequency you want and omit `batch_size` for a mail digest. Run `wireloom start` from the project directory to poll sources and send mail as it becomes due.
+
+```yaml
+publishers:
+  email_summary:
+    type: mail-digest
+    options:
+      host: smtp.example.com
+      port: 587
+      security: starttls
+      username: wireloom@example.com
+      password_env: WIRELOOM_SMTP_PASSWORD
+      from_address: wireloom@example.com
+      to_addresses: [reader@example.com]
+    delivery:
+      mode: digest
+      interval_seconds: 3600
+```
+
+Add the publisher ID to the feed's `publishers` list. For individual emails, change the type to `mail` and omit the `delivery` block. Both types use the same SMTP options. Set the password variable in the environment or the project's `.env` file. Omit both credential fields for an unauthenticated relay. Set `security: tls` for implicit TLS, commonly on port 465. For a local SMTP catcher, use `host: 127.0.0.1`, the catcher's SMTP port, and `security: none`. [Mail example](src/wireloom/publishers/mail/config.example.yaml) · [Digest example](src/wireloom/publishers/mail_digest/config.example.yaml)
 
 ## Telegram
 

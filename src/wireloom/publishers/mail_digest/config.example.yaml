@@ -1,0 +1,12 @@
+type: mail-digest
+options:
+  host: smtp.example.com
+  port: 587
+  security: starttls
+  # username: wireloom@example.com
+  # password_env: WIRELOOM_SMTP_PASSWORD
+  from_address: wireloom@example.com
+  to_addresses: [reader@example.com]
+delivery:
+  mode: digest
+  interval_seconds: 3600  # Collect queued items for one hour.

@@ -4,6 +4,8 @@ from ..processors.filters import (
     KeywordFilter, KeywordOptions, MaxAgeFilter, MaxAgeOptions, MinScoreFilter, MinScoreOptions,
 )
 from ..publishers.console import ConsolePublisher
+from ..publishers.mail import MailOptions, MailPublisher
+from ..publishers.mail_digest import MailDigestPublisher
 from ..publishers.telegram import TelegramOptions, TelegramPublisher, TelegramRateLimits
 from ..publishers.telegram.format import DIGEST_MAX_ITEMS
 from ..publishers.telegram.publisher import TelegramArticleOptions, TelegramArticlePublisher
@@ -32,6 +34,14 @@ def default_registry() -> Registry:
     )
     registry.publishers.register_digest("console", AdapterOptions, lambda _: ConsolePublisher(), max_items=100,
                                         example=AdapterExample.from_package("wireloom.publishers.console"))
+    registry.publishers.register(
+        "mail", MailOptions, MailPublisher,
+        example=AdapterExample.from_package("wireloom.publishers.mail", "WIRELOOM_SMTP_PASSWORD"),
+    )
+    registry.publishers.register_digest(
+        "mail-digest", MailOptions, MailDigestPublisher, max_items=None,
+        example=AdapterExample.from_package("wireloom.publishers.mail_digest", "WIRELOOM_SMTP_PASSWORD"),
+    )
     registry.processors.register("min_score", MinScoreOptions, MinScoreFilter, example=AdapterExample(
         "type: min_score\noptions: {threshold: 50, on_missing: drop}\n",
     ))

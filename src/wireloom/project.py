@@ -101,8 +101,9 @@ sources:"""]
     for name, example in publisher_examples.items():
         lines.extend((f"  {json.dumps(name)}:", indent(example.yaml.rstrip(), "    ")))
         digest_limit = registry.publishers.digest_limit(name)
-        lines.extend(("    # Items are sent individually by default. To space them out, uncomment:",
-                      "    # delivery:", "    #   mode: individual", "    #   interval_seconds: 300"))
+        if digest_limit is not None:
+            lines.extend(("    # Items are sent individually by default. To space them out, uncomment:",
+                          "    # delivery:", "    #   mode: individual", "    #   interval_seconds: 300"))
         if digest_limit:
             lines.extend(("    # To group items into one digest per interval, use these delivery settings:",
                           "    # delivery:", "    #   mode: digest",

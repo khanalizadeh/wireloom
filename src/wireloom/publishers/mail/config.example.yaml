@@ -1,0 +1,9 @@
+type: mail
+options:
+  host: smtp.example.com
+  port: 587
+  security: starttls  # Use tls for implicit TLS, or none for a local SMTP catcher.
+  # username: wireloom@example.com
+  # password_env: WIRELOOM_SMTP_PASSWORD
+  from_address: wireloom@example.com
+  to_addresses: [reader@example.com]

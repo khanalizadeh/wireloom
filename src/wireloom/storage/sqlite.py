@@ -206,11 +206,14 @@ class Storage:
         jobs = self.next_deliveries(destination_id, 1)
         return jobs[0] if jobs else None
 
-    def next_deliveries(self, destination_id: str, limit: int) -> list[QueuedDelivery]:
+    def next_deliveries(
+        self, destination_id: str, limit: int, *, before: datetime | None = None,
+    ) -> list[QueuedDelivery]:
+        cutoff = _timestamp(before.astimezone(timezone.utc)) if before is not None else None
         rows = self._connection.execute(
             """SELECT id, feed_id, payload_json, queued_at FROM pending_deliveries
-               WHERE destination_id = ? ORDER BY id LIMIT ?""",
-            (destination_id, limit),
+               WHERE destination_id = ? AND (? IS NULL OR queued_at < ?) ORDER BY id LIMIT ?""",
+            (destination_id, cutoff, cutoff, limit),
         )
         jobs = []
         for job_id, feed_id, payload_json, queued_at in rows:

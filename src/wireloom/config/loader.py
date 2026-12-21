@@ -118,16 +118,21 @@ def _check_modules(config: WireloomConfig, registry: Registry) -> list[str]:
                       ("publishers", name))
         path = f"publishers.{name}.delivery"
         delivery = publisher.delivery
+        limit = registry.publishers.digest_limit(publisher.type)
         if delivery.mode == "digest":
-            limit = registry.publishers.digest_limit(publisher.type)
-            if not limit:
+            if limit is None:
+                if delivery.batch_size is not None:
+                    errors.append(f"{path}.batch_size: omit to include the full window in one digest")
+            elif limit == 0:
                 errors.append(f"{path}.mode: this publisher does not support digests")
             elif delivery.batch_size is not None and delivery.batch_size > limit:
                 errors.append(f"{path}.batch_size: must be at most {limit} for this publisher")
             if delivery.interval_seconds is None:
                 errors.append(f"{path}.interval_seconds: required for digest mode")
-            if delivery.batch_size is None:
+            if limit is not None and delivery.batch_size is None:
                 errors.append(f"{path}.batch_size: required for digest mode")
+        elif limit is None:
+            errors.append(f"{path}.mode: this publisher requires digest mode")
         elif delivery.batch_size is not None:
             errors.append(f"{path}.batch_size: only supported in digest mode")
     for name, feed in config.feeds.items():

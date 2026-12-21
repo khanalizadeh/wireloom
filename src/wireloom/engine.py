@@ -4,7 +4,7 @@ import asyncio
 import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import cast
 
 from .config.schemas import FeedConfig, ProcessorConfig, PublisherConfig, WireloomConfig
@@ -115,6 +115,9 @@ def _ready_jobs(
             wait = interval - (now - window_start).total_seconds()
             if wait > 0:
                 return [], wait
+            if settings.delivery.mode == "digest" and settings.delivery.batch_size is None:
+                window_end = window_start + timedelta(seconds=interval)
+                jobs = storage.next_deliveries(destination, -1, before=window_end)
     return jobs, 0
 
 

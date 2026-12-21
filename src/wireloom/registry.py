@@ -104,20 +104,20 @@ class AdapterRegistry(Generic[AdapterT]):
 class PublisherRegistry(AdapterRegistry[Publisher]):
     def __init__(self) -> None:
         super().__init__()
-        self._digest_limits: dict[str, int] = {}
+        self._digest_limits: dict[str, int | None] = {}
 
     def register_digest(
         self, name: str, options_model: type[OptionsT],
-        factory: Callable[[OptionsT], DigestPublisher], *, max_items: int,
+        factory: Callable[[OptionsT], DigestPublisher], *, max_items: int | None,
         example: AdapterExample | None = None,
     ) -> None:
-        """Register a publisher that can deliver a bounded batch atomically."""
-        if max_items < 2:
+        """Register a digest publisher. None requires digest mode without a batch cap."""
+        if max_items is not None and max_items < 2:
             raise ValueError("A digest publisher must support at least two items")
         self.register(name, options_model, factory, example=example)
         self._digest_limits[name] = max_items
 
-    def digest_limit(self, name: str) -> int:
+    def digest_limit(self, name: str) -> int | None:
         return self._digest_limits.get(name, 0)
 
 
